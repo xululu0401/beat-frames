@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>剪片时踩的那一拍 · 音乐拍点换算成帧号与时码</title>
+<style>
+:root{--bg:#f7f5f0;--card:#fff;--ink:#1c1917;--muted:#57534e;--line:#e7e5e4;--accent:#c2410c;--accent-soft:#fff7ed;--blue:#1d4ed8;--blue-soft:#eff6ff;--ok:#047857;--ok-soft:#ecfdf5;--warn:#b45309;--warn-soft:#fffbeb;--err:#b91c1c;--err-soft:#fef2f2;--mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;--sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.5;overflow-x:clip}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 16px 48px}
+.hero{padding:6px 2px 14px;border-bottom:2px solid var(--ink);margin-bottom:16px}
+.hero h1{margin:0;font-size:26px;letter-spacing:-.02em}
+.hero p{margin:6px 0 0;color:var(--muted);font-size:14px}
+.badge{display:inline-block;margin-top:8px;font-size:12px;color:var(--warn);background:var(--warn-soft);border:1px solid #fde68a;border-radius:999px;padding:2px 10px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px;min-width:0}
+.panel h2{margin:0 0 12px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.step-no{display:inline-block;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;text-align:center;line-height:22px;margin-right:6px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field.wide{grid-column:span 2}
+.field label{font-size:13px;font-weight:600}
+.field input,.field select{width:100%;min-width:0;padding:8px 10px;border:1px solid #d6d3d1;border-radius:8px;font-size:14px;background:#fff;color:var(--ink);font-family:var(--mono)}
+.field select,.field input.text{font-family:var(--sans)}
+.field input.bad{border-color:var(--err);background:var(--err-soft)}
+.hint{font-size:12px;color:var(--muted)}
+.verdict{border-radius:10px;padding:14px 16px;border:1px solid #a7f3d0;background:var(--ok-soft);margin-bottom:12px}
+.verdict.warn{border-color:#fde68a;background:var(--warn-soft)}
+.verdict.err{border-color:#fecaca;background:var(--err-soft)}
+.verdict-title{font-size:19px;font-weight:700;margin:0 0 4px;overflow-wrap:anywhere}
+.verdict-sub{font-size:13px;color:var(--muted);margin:0;overflow-wrap:anywhere}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:#fafaf9;border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0}
+.kpi-l{font-size:12px;color:var(--muted)}
+.kpi-v{font-size:18px;font-weight:700;font-family:var(--mono);overflow-wrap:anywhere}
+.kpi-n{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.ruler-wrap{border:1px solid var(--line);border-radius:10px;background:#fafaf9;padding:8px 6px 4px;overflow:hidden}
+.ruler-wrap svg{display:block;width:100%;height:auto}
+@media (max-width:620px){.ruler-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}.ruler-wrap svg{min-width:600px}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.gaps{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+.gap{font-family:var(--mono);font-size:12px;padding:2px 6px;border-radius:5px;background:var(--blue-soft);color:var(--blue);border:1px solid #bfdbfe}
+.gap.alt{background:var(--accent-soft);color:var(--accent);border-color:#fed7aa}
+.gap.more{background:#f5f5f4;color:var(--muted);border-color:var(--line)}
+.sugs{display:flex;flex-direction:column;gap:8px}
+.sug{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid #fed7aa;background:var(--accent-soft);border-radius:10px;padding:10px 12px}
+.sug-b{flex:1 1 240px;min-width:0}
+.sug-t{font-weight:700;font-size:14px;overflow-wrap:anywhere}
+.sug-d{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.empty{font-size:13px;color:var(--muted)}
+.btn{appearance:none;border:1px solid #d6d3d1;background:#fff;color:var(--ink);padding:7px 12px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){background:#f5f5f4}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-p{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn-p:hover:not(:disabled){background:#44403c}
+.btn-a{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-a:hover:not(:disabled){background:#9a3412}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.banner{border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
+.banner.err{background:var(--err-soft);border:1px solid #fecaca;color:var(--err)}
+.banner.note{background:var(--blue-soft);border:1px solid #bfdbfe;color:#1e3a8a;overflow-wrap:anywhere}
+.banner ul{margin:4px 0 0;padding-left:18px}
+.table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;max-height:460px;overflow-y:auto;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{background:#fafaf9;color:var(--muted);font-weight:600;position:sticky;top:0}
+td.mono{font-family:var(--mono)}
+td.off{color:var(--accent)}
+td.zero{color:var(--ok)}
+tr.alt td.gapc{color:var(--accent);font-weight:700}
+.bounds{font-size:13px;color:var(--muted)}
+.bounds ul{margin:6px 0 0;padding-left:18px}
+.hidden{display:none!important}
+.stale{opacity:.4;pointer-events:none}
+@media (max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){.wrap{padding:12px 10px 36px}.panel{padding:13px 12px}.hero h1{font-size:22px}.field.wide{grid-column:span 2}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <h1>剪片时踩的那一拍</h1>
+    <p>把配乐的 BPM、第一拍位置和工程帧率填进来，算出每个拍点落在第几帧、时码多少、偏了几毫秒，看清间隔为什么会 12、13 帧来回跳。</p>
+    <span class="badge">默认数据为虚构示例 · 按恒定速度推算 · 全部在本机计算</span>
+  </header>
+
+  <div id="err-banner" class="banner err hidden" role="alert"></div>
+  <div id="note-banner" class="banner note hidden" role="status"></div>
+
+  <section class="panel" id="input-panel">
+    <h2><span><span class="step-no">1</span>这段配乐和工程</span></h2>
+    <div class="grid">
+      <div class="field wide"><label for="f-label">片段名称（可选）</label><input id="f-label" class="text" type="text" maxlength="60" autocomplete="off"></div>
+      <div class="field"><label for="f-bpm">速度 BPM</label><input id="f-bpm" type="text" inputmode="decimal" autocomplete="off"><span class="hint">30–300，最多 3 位小数</span></div>
+      <div class="field"><label for="f-fps">工程帧率 fps</label><select id="f-fps"></select></div>
+      <div class="field"><label for="f-offset">第一拍在第几毫秒</label><input id="f-offset" type="text" inputmode="decimal" autocomplete="off"><span class="hint">从片段 0 点算起</span></div>
+      <div class="field"><label for="f-bpb">每小节几拍</label><input id="f-bpb" type="text" inputmode="numeric" autocomplete="off"></div>
+      <div class="field"><label for="f-bars">算多少小节</label><input id="f-bars" type="text" inputmode="numeric" autocomplete="off"></div>
+      <div class="field"><label for="f-step">多久切一刀</label><select id="f-step"></select></div>
+      <div class="field wide"><label for="f-round">拍点不在整帧上时</label><select id="f-round"><option value="nearest">取最近一帧（偏差不超过半帧）</option><option value="floor">取拍点前一帧（宁早不晚）</option></select></div>
+    </div>
+    <div class="toolbar">
+      <button type="button" class="btn" id="btn-save">保存到本机</button>
+      <button type="button" class="btn" id="btn-reset">恢复虚构示例</button>
+      <button type="button" class="btn" id="btn-import">导入 JSON 备份</button>
+      <input type="file" id="file-import" accept=".json,application/json" class="hidden">
+    </div>
+  </section>
+
+  <div id="result-area">
+  <section class="panel" id="verdict-panel">
+    <h2><span><span class="step-no">2</span>切点会不会踩准</span><button type="button" class="btn hidden" id="btn-undo">撤销上一步建议</button></h2>
+    <div id="verdict" class="verdict"><p class="verdict-title" id="v-title">-</p><p class="verdict-sub" id="v-sub">-</p></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="ruler-wrap"><div id="ruler"></div></div>
+    <div class="legend"><span><i style="background:#c2410c"></i>理论拍点</span><span><i style="background:#1d4ed8"></i>实际落刀的帧</span><span><i style="background:#d6d3d1"></i>帧格（每格 1 帧）</span></div>
+    <div class="hint" style="margin-top:10px">每两刀之间隔了几帧（橙色为与第一种间隔不同的那几次）：</div>
+    <div class="gaps" id="gaps"></div>
+  </section>
+
+  <section class="panel" id="sug-panel">
+    <h2><span><span class="step-no">3</span>想让每刀都压在拍上，可以这样改</span></h2>
+    <div class="sugs" id="sugs"></div>
+  </section>
+
+  <section class="panel" id="table-panel">
+    <h2><span><span class="step-no">4</span>逐刀时间线</span><span class="hint" id="table-note"></span></h2>
+    <div class="table-wrap"><table><thead><tr><th>#</th><th>小节.拍</th><th>理论时间</th><th>理论帧</th><th>落在第几帧</th><th>时码</th><th>偏差</th><th>距上一刀</th></tr></thead><tbody id="tbody"></tbody></table></div>
+  </section>
+
+  <section class="panel" id="export-panel">
+    <h2><span><span class="step-no">5</span>带走结果</span></h2>
+    <div class="toolbar" style="margin-top:0">
+      <button type="button" class="btn btn-a" id="btn-csv">下载 CSV 切点表</button>
+      <button type="button" class="btn btn-a" id="btn-md">下载 Markdown 说明</button>
+      <button type="button" class="btn btn-a" id="btn-png">下载结果卡 PNG（1080×1350）</button>
+      <button type="button" class="btn" id="btn-json">导出 JSON 备份</button>
+    </div>
+  </section>
+  </div>
+
+  <section class="panel bounds">
+    <h2>口径与边界</h2>
+    <ul>
+      <li>拍点时间 = 第一拍 + 第 k 刀 × 间隔拍数 × 60 ÷ BPM；理论帧 = 时间 × 帧率，再按所选方式取整。29.97 等帧率按 30000/1001 精确分数计算，不当成近似小数。</li>
+      <li>时码按非丢帧（NDF）写法：29.97 用 30 为基数、59.94 用 60、23.976 用 24。剪辑软件若设为丢帧时码（DF），显示的时码会不同，帧号不变。</li>
+      <li>假设整段速度恒定，不检测音频，不处理变速、渐快渐慢、拍号变化或摇摆节奏；第一拍位置需你自己在剪辑软件里对准波形后填写。</li>
+      <li>默认示例为虚构数据，不对应任何真实歌曲或作品。数据只保存在本机浏览器。</li>
+    </ul>
+  </section>
+</div>
+<script>(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.AppCore = factory();
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var EPS = 1e-9;
+  var MAX_MARKS = 2000;
+  var MAX_LABEL_LEN = 40;
+  var ZERO_ERR_MS = 0.001;
+
+  // 帧率：用分数表示，避免 29.97 之类被当成近似小数
+  var FPS = {
+    '23.976': { num: 24000, den: 1001, base: 24, label: '23.976（24000/1001）' },
+    '24': { num: 24, den: 1, base: 24, label: '24' },
+    '25': { num: 25, den: 1, base: 25, label: '25' },
+    '29.97': { num: 30000, den: 1001, base: 30, label: '29.97（30000/1001，非丢帧时码）' },
+    '30': { num: 30, den: 1, base: 30, label: '30' },
+    '50': { num: 50, den: 1, base: 50, label: '50' },
+    '59.94': { num: 60000, den: 1001, base: 60, label: '59.94（60000/1001，非丢帧时码）' },
+    '60': { num: 60, den: 1, base: 60, label: '60' }
+  };
+  var FPS_KEYS = ['23.976', '24', '25', '29.97', '30', '50', '59.94', '60'];
+  var STEPS = {
+    half: { label: '每半拍', beats: function () { return 0.5; } },
+    beat: { label: '每拍', beats: function () { return 1; } },
+    two: { label: '每 2 拍', beats: function () { return 2; } },
+    bar: { label: '每小节', beats: function (bpb) { return bpb; } }
+  };
+  var STEP_KEYS = ['half', 'beat', 'two', 'bar'];
+
+  function defaultState() {
+    return {
+      label: '虚构示例：新品短片开头 8 小节',
+      bpm: 120,
+      fps: '25',
+      offsetMs: 350,
+      beatsPerBar: 4,
+      step: 'beat',
+      bars: 8,
+      rounding: 'nearest'
+    };
+  }
+
+  function toNum(v) {
+    if (typeof v === 'number') return v;
+    if (typeof v !== 'string') return NaN;
+    var s = v.trim();
+    if (!/^-?\d+(\.\d+)?$/.test(s)) return NaN;
+    return Number(s);
+  }
+
+  function decimals(n) {
+    var s = String(n);
+    var i = s.indexOf('.');
+    return i < 0 ? 0 : s.length - i - 1;
+  }
+
+  function fpsValue(key) {
+    var f = FPS[key];
+    return f.num / f.den;
+  }
+
+  function roundFrame(x, mode) {
+    return mode === 'floor' ? Math.floor(x + EPS) : Math.floor(x + 0.5 + EPS);
+  }
+
+  function pad(n, w) {
+    var s = String(n);
+    while (s.length < w) s = '0' + s;
+    return s;
+  }
+
+  // 非丢帧时码：帧号按名义整数帧率换成 HH:MM:SS:FF
+  function frameToTimecode(frame, base) {
+    var ff = frame % base;
+    var totalSec = Math.floor(frame / base);
+    var ss = totalSec % 60;
+    var mm = Math.floor(totalSec / 60) % 60;
+    var hh = Math.floor(totalSec / 3600);
+    return pad(hh, 2) + ':' + pad(mm, 2) + ':' + pad(ss, 2) + ':' + pad(ff, String(base - 1).length);
+  }
+
+  function secToClock(sec) {
+    var ms = Math.round(sec * 1000);
+    var m = Math.floor(ms / 60000);
+    var s = Math.floor((ms % 60000) / 1000);
+    var r = ms % 1000;
+    return pad(m, 2) + ':' + pad(s, 2) + '.' + pad(r, 3);
+  }
+
+  function validate(st) {
+    var errors = [];
+    var bpm = toNum(st.bpm);
+    var offsetMs = toNum(st.offsetMs);
+    var bpb = toNum(st.beatsPerBar);
+    var bars = toNum(st.bars);
+    var label = typeof st.label === 'string' ? st.label : '';
+    if (!isFinite(bpm) || bpm < 30 || bpm > 300) errors.push('速度（BPM）需在 30 到 300 之间。');
+    else if (decimals(bpm) > 3) errors.push('速度（BPM）最多保留 3 位小数。');
+    if (!FPS[st.fps]) errors.push('帧率不在支持列表里。');
+    if (!isFinite(offsetMs) || offsetMs < 0 || offsetMs > 600000) errors.push('第一拍位置需在 0 到 600000 毫秒（10 分钟）之间。');
+    else if (decimals(offsetMs) > 3) errors.push('第一拍位置最多保留 3 位小数（毫秒）。');
+    if (!isFinite(bpb) || Math.floor(bpb) !== bpb || bpb < 1 || bpb > 12) errors.push('每小节拍数需为 1 到 12 的整数。');
+    if (!isFinite(bars) || Math.floor(bars) !== bars || bars < 1 || bars > 500) errors.push('小节数需为 1 到 500 的整数。');
+    if (!STEPS[st.step]) errors.push('切点间隔选项无效。');
+    if (st.rounding !== 'nearest' && st.rounding !== 'floor') errors.push('取帧方式无效。');
+    if (Array.from(label).length > MAX_LABEL_LEN) errors.push('片段名称最多 ' + MAX_LABEL_LEN + ' 个字。');
+    if (!errors.length) {
+      var stepBeats = STEPS[st.step].beats(bpb);
+      var marks = Math.floor(bars * bpb / stepBeats + EPS) + 1;
+      if (marks > MAX_MARKS) errors.push('切点太多（' + marks + ' 个），最多 ' + MAX_MARKS + ' 个；请减少小节数或放大间隔。');
+    }
+    return { errors: errors, bpm: bpm, offsetMs: offsetMs, bpb: bpb, bars: bars, label: label };
+  }
+
+  function framesPerStepOf(bpm, fpsKey, stepBeats) {
+    return 60 * fpsValue(fpsKey) * stepBeats / bpm;
+  }
+
+  function isIntegerish(x) {
+    return Math.abs(x - Math.round(x)) < 1e-6;
+  }
+
+  function beatLabel(beatIndex, bpb) {
+    var whole = Math.floor(beatIndex + EPS);
+    var bar = Math.floor(whole / bpb) + 1;
+    var beat = (whole % bpb) + 1;
+    var half = beatIndex - whole > 0.25;
+    return bar + '.' + beat + (half ? '+' : '');
+  }
+
+  function compute(st) {
+    var v = validate(st);
+    if (v.errors.length) return { ok: false, errors: v.errors };
+    var f = FPS[st.fps];
+    var fps = f.num / f.den;
+    var stepBeats = STEPS[st.step].beats(v.bpb);
+    var totalBeats = v.bars * v.bpb;
+    var nMarks = Math.floor(totalBeats / stepBeats + EPS) + 1;
+    var beatSec = 60 / v.bpm;
+    var marks = [];
+    var gapCounts = {};
+    var maxAbsErr = 0;
+    var sumAbsErr = 0;
+    var offFrameCount = 0;
+    for (var k = 0; k < nMarks; k++) {
+      var beatIndex = k * stepBeats;
+      var t = v.offsetMs / 1000 + beatIndex * beatSec;
+      var exact = t * fps;
+      var frame = roundFrame(exact, st.rounding);
+      var errMs = (frame / fps - t) * 1000;
+      if (Math.abs(errMs) < ZERO_ERR_MS) errMs = 0;
+      var gap = k === 0 ? null : frame - marks[k - 1].frame;
+      if (gap !== null) gapCounts[gap] = (gapCounts[gap] || 0) + 1;
+      var absErr = Math.abs(errMs);
+      if (absErr > maxAbsErr) maxAbsErr = absErr;
+      sumAbsErr += absErr;
+      if (errMs !== 0) offFrameCount++;
+      marks.push({
+        index: k + 1,
+        beatIndex: beatIndex,
+        pos: beatLabel(beatIndex, v.bpb),
+        timeSec: t,
+        clock: secToClock(t),
+        exactFrame: exact,
+        frame: frame,
+        timecode: frameToTimecode(frame, f.base),
+        errMs: errMs,
+        gap: gap
+      });
+    }
+    var fpsStep = framesPerStepOf(v.bpm, st.fps, stepBeats);
+    var gaps = Object.keys(gapCounts).map(Number).sort(function (a, b) { return a - b; })
+      .map(function (g) { return { frames: g, count: gapCounts[g] }; });
+    var frameMs = 1000 / fps;
+    var res = {
+      ok: true,
+      label: v.label,
+      bpm: v.bpm,
+      fpsKey: st.fps,
+      fps: fps,
+      fpsLabel: f.label,
+      fractionalFps: f.den !== 1,
+      timecodeBase: f.base,
+      offsetMs: v.offsetMs,
+      beatsPerBar: v.bpb,
+      bars: v.bars,
+      step: st.step,
+      stepLabel: STEPS[st.step].label,
+      stepBeats: stepBeats,
+      rounding: st.rounding,
+      frameMs: frameMs,
+      beatMs: beatSec * 1000,
+      framesPerStep: fpsStep,
+      stepIsWholeFrames: isIntegerish(fpsStep),
+      marks: marks,
+      markCount: nMarks,
+      gaps: gaps,
+      uniform: gaps.length <= 1,
+      maxAbsErrMs: maxAbsErr,
+      meanAbsErrMs: sumAbsErr / nMarks,
+      offFrameCount: offFrameCount,
+      firstFrameErrMs: marks[0].errMs,
+      endSec: marks[nMarks - 1].timeSec,
+      endTimecode: marks[nMarks - 1].timecode
+    };
+    res.verdict = verdictOf(res);
+    res.suggestions = suggest(st, res);
+    return res;
+  }
+
+  function fmt(n, d) {
+    var s = n.toFixed(d);
+    return s.indexOf('.') >= 0 ? s.replace(/0+$/, '').replace(/\.$/, '') : s;
+  }
+
+  // 非整数但按 d 位四舍五入后看起来像整数/零时，自动多给几位，避免「12 帧，不是整帧」「偏 0 毫秒」这类自相矛盾
+  function fmtExact(n, d) {
+    var out = fmt(n, d);
+    if (n === 0) return out;
+    for (var dd = d; dd <= 9; dd++) {
+      out = fmt(n, dd);
+      var back = Number(out);
+      if (back !== 0 && Math.abs(back - Math.round(back)) > 0 === Math.abs(n - Math.round(n)) > 1e-12) return out;
+    }
+    return out;
+  }
+
+  function verdictOf(r) {
+    var title, sub, level;
+    var gapText = r.gaps.map(function (g) { return g.frames + ' 帧×' + g.count; }).join('、');
+    if (r.offFrameCount === 0) {
+      level = 'ok';
+      title = '全部 ' + r.markCount + ' 个切点都正好压在整帧上';
+      sub = r.stepLabel + '间隔恒为 ' + fmtExact(r.framesPerStep, 4) + ' 帧，剪辑软件里按帧吸附不会有偏差。';
+    } else if (r.uniform && r.stepIsWholeFrames) {
+      level = 'warn';
+      title = '间隔整齐，但切点最多偏 ' + fmtExact(r.maxAbsErrMs, 1) + ' 毫秒';
+      sub = r.stepLabel + '恰好 ' + fmtExact(r.framesPerStep, 4) + ' 帧，问题出在第一拍没对在整帧上；挪动第一拍即可归零。';
+    } else if (r.uniform) {
+      level = 'warn';
+      title = '这段里间隔都是 ' + r.gaps[0].frames + ' 帧，但拍点在慢慢漂移';
+      sub = r.stepLabel + '理论上是 ' + fmtExact(r.framesPerStep, 4) + ' 帧，不是整帧；' + r.markCount + ' 个切点里 ' + r.offFrameCount +
+        ' 个不在拍上，最大偏 ' + fmtExact(r.maxAbsErrMs, 1) + ' 毫秒（1 帧 = ' + fmt(r.frameMs, 2) + ' 毫秒）。片段再长，就会出现差 1 帧的间隔。';
+    } else {
+      level = 'warn';
+      title = '拍点落在帧缝里：间隔在 ' + r.gaps.map(function (g) { return g.frames; }).join(' / ') + ' 帧之间来回';
+      sub = r.stepLabel + '理论上是 ' + fmtExact(r.framesPerStep, 4) + ' 帧，取整后为 ' + gapText + '；' +
+        r.markCount + ' 个切点里 ' + r.offFrameCount + ' 个不在拍上，最大偏 ' + fmtExact(r.maxAbsErrMs, 1) +
+        ' 毫秒（1 帧 = ' + fmt(r.frameMs, 2) + ' 毫秒）。';
+    }
+    return { level: level, title: title, sub: sub };
+  }
+
+  // 找出让每个间隔都是整帧、且能用 3 位小数精确写出的最近 BPM
+  function nearbyWholeFrameBpms(bpm, fpsKey, stepBeats) {
+    var fps = fpsValue(fpsKey);
+    var below = null, above = null;
+    for (var n = 1; n <= 2000; n++) {
+      var cand = 60 * fps * stepBeats / n;
+      if (cand < 30 - EPS || cand > 300 + EPS) continue;
+      var r3 = Math.round(cand * 1000) / 1000;
+      if (Math.abs(r3 - cand) > 1e-9) continue;
+      if (!isIntegerish(framesPerStepOf(r3, fpsKey, stepBeats))) continue;
+      if (Math.abs(r3 - bpm) < 1e-9) continue;
+      if (r3 < bpm && (below === null || r3 > below.bpm)) below = { bpm: r3, frames: n };
+      if (r3 > bpm && (above === null || r3 < above.bpm)) above = { bpm: r3, frames: n };
+    }
+    return { below: below, above: above };
+  }
+
+  function suggest(st, r) {
+    var out = [];
+    if (r.offFrameCount === 0) return out;
+    // 1. 第一拍挪到最近整帧
+    var firstExact = r.marks[0].exactFrame;
+    var target = Math.floor(firstExact + 0.5 + EPS);
+    var newOffset = Math.round(target * 1000 / r.fps * 1000) / 1000;
+    if (Math.abs(newOffset - r.offsetMs) > ZERO_ERR_MS && newOffset <= 600000) {
+      out.push({
+        id: 'offset',
+        title: '把第一拍从 ' + fmt(r.offsetMs, 3) + ' 毫秒挪到 ' + fmt(newOffset, 3) + ' 毫秒（第 ' + target + ' 帧）',
+        detail: '只改起点，不改速度；' + (r.stepIsWholeFrames ? '间隔本来就是整帧，挪完全部切点归零。' : '间隔仍不是整帧，第一刀会正好压拍，但后面切点的最大偏差可能变大（最多半帧）；建议和下面的整帧间隔一起用。'),
+        patch: { offsetMs: newOffset }
+      });
+    }
+    // 2. 换切点间隔
+    STEP_KEYS.forEach(function (k) {
+      if (k === st.step) return;
+      var sb = STEPS[k].beats(r.beatsPerBar);
+      var fpsStep = framesPerStepOf(r.bpm, st.fps, sb);
+      if (isIntegerish(fpsStep) && !r.stepIsWholeFrames) {
+        out.push({
+          id: 'step-' + k,
+          title: '改成' + STEPS[k].label + '切一刀：恰好 ' + Math.round(fpsStep) + ' 帧',
+          detail: '速度和帧率都不动；间隔变成整帧，再配合第一拍对齐就不会来回跳。',
+          patch: { step: k }
+        });
+      }
+    });
+    // 3. 换速度（自己做配乐 / 可以变速时）
+    if (!r.stepIsWholeFrames) {
+      var nb = nearbyWholeFrameBpms(r.bpm, st.fps, r.stepBeats);
+      [nb.below, nb.above].forEach(function (c) {
+        if (!c) return;
+        out.push({
+          id: 'bpm-' + c.bpm,
+          title: '速度改 ' + fmt(c.bpm, 3) + ' BPM：' + r.stepLabel + '恰好 ' + c.frames + ' 帧',
+          detail: '适合配乐自己做或允许变速；比现在' + (c.bpm > r.bpm ? '快 ' : '慢 ') + fmt(Math.abs(c.bpm - r.bpm) / r.bpm * 100, 2) + '%。',
+          patch: { bpm: c.bpm }
+        });
+      });
+    }
+    // 4. 换帧率（只在还能改导出设置时有用）
+    if (!r.stepIsWholeFrames) {
+      var fpsAdded = 0;
+      FPS_KEYS.slice().sort(function (x, y) { return Math.abs(fpsValue(x) - r.fps) - Math.abs(fpsValue(y) - r.fps); }).forEach(function (k) {
+        if (fpsAdded >= 2) return;
+        if (k === st.fps) return;
+        var fpsStep = framesPerStepOf(r.bpm, k, r.stepBeats);
+        if (isIntegerish(fpsStep)) {
+          fpsAdded++;
+          out.push({
+            id: 'fps-' + k,
+            title: '工程帧率改 ' + k + ' fps：' + r.stepLabel + '恰好 ' + Math.round(fpsStep) + ' 帧',
+            detail: '适合素材还没定帧率、或导出时可以选帧率的情况；已经按某个帧率拍好的素材改帧率会变速或抽帧。',
+            patch: { fps: k }
+          });
+        }
+      });
+    }
+    return out;
+  }
+
+  function csvCell(v) {
+    var s = String(v === null || v === undefined ? '' : v);
+    if (/^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s;
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  function exportCsv(r) {
+    var rows = [['序号', '小节.拍', '理论时间(秒)', '理论帧(小数)', '落在第几帧', '时码(非丢帧)', '偏差(毫秒)', '距上一刀(帧)']];
+    r.marks.forEach(function (m) {
+      rows.push([m.index, m.pos, m.timeSec.toFixed(4), m.exactFrame.toFixed(4), m.frame, m.timecode, m.errMs.toFixed(2), m.gap === null ? '' : m.gap]);
+    });
+    return rows.map(function (row) { return row.map(csvCell).join(','); }).join('\n') + '\n';
+  }
+
+  function exportMarkdown(r) {
+    var out = [];
+    out.push('# 剪片时踩的那一拍 · ' + (r.label || '未命名片段'));
+    out.push('');
+    out.push('- 速度：' + fmt(r.bpm, 3) + ' BPM，' + r.beatsPerBar + ' 拍一小节，共 ' + r.bars + ' 小节');
+    out.push('- 帧率：' + r.fpsLabel + ' fps；第一拍：' + fmt(r.offsetMs, 3) + ' 毫秒；切点：' + r.stepLabel + '；取帧：' + (r.rounding === 'floor' ? '取拍点前一帧' : '取最近一帧'));
+    out.push('- 每个间隔理论 ' + fmtExact(r.framesPerStep, 4) + ' 帧，1 帧 = ' + fmt(r.frameMs, 3) + ' 毫秒');
+    out.push('');
+    out.push('**结论：' + r.verdict.title + '**');
+    out.push('');
+    out.push(r.verdict.sub);
+    out.push('');
+    out.push('| 序号 | 小节.拍 | 理论时间 | 帧 | 时码 | 偏差(ms) | 间隔(帧) |');
+    out.push('|---|---|---|---|---|---|---|');
+    r.marks.forEach(function (m) {
+      out.push('| ' + m.index + ' | ' + m.pos + ' | ' + m.clock + ' | ' + m.frame + ' | ' + m.timecode + ' | ' + m.errMs.toFixed(2) + ' | ' + (m.gap === null ? '—' : m.gap) + ' |');
+    });
+    if (r.suggestions.length) {
+      out.push('');
+      out.push('## 可以怎么改');
+      r.suggestions.forEach(function (s) { out.push('- ' + s.title + '：' + s.detail); });
+    }
+    out.push('');
+    out.push('> 说明：默认数据为虚构示例；按恒定速度推算，不检测音频、不处理变速曲线与丢帧时码。');
+    return out.join('\n') + '\n';
+  }
+
+  return {
+    FPS: FPS,
+    FPS_KEYS: FPS_KEYS,
+    STEPS: STEPS,
+    STEP_KEYS: STEP_KEYS,
+    MAX_MARKS: MAX_MARKS,
+    MAX_LABEL_LEN: MAX_LABEL_LEN,
+    defaultState: defaultState,
+    validate: validate,
+    compute: compute,
+    frameToTimecode: frameToTimecode,
+    framesPerStepOf: framesPerStepOf,
+    nearbyWholeFrameBpms: nearbyWholeFrameBpms,
+    exportCsv: exportCsv,
+    exportMarkdown: exportMarkdown,
+    fmt: fmt,
+    fmtExact: fmtExact
+  };
+});
+</script>
+<script>(function () {
+  'use strict';
+  var Core = window.AppCore;
+  var STORAGE_KEY = 'beat_frames_v1';
+  var FIELDS = ['label', 'bpm', 'fps', 'offsetMs', 'beatsPerBar', 'bars', 'step', 'rounding'];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var els = {
+    label: $('f-label'), bpm: $('f-bpm'), fps: $('f-fps'), offsetMs: $('f-offset'),
+    beatsPerBar: $('f-bpb'), bars: $('f-bars'), step: $('f-step'), rounding: $('f-round'),
+    errBanner: $('err-banner'), noteBanner: $('note-banner'), resultArea: $('result-area'),
+    verdict: $('verdict'), vTitle: $('v-title'), vSub: $('v-sub'), kpis: $('kpis'), ruler: $('ruler'),
+    gaps: $('gaps'), sugs: $('sugs'), tbody: $('tbody'), tableNote: $('table-note'), btnUndo: $('btn-undo'),
+    btnSave: $('btn-save'), btnReset: $('btn-reset'), btnImport: $('btn-import'), fileImport: $('file-import'),
+    btnCsv: $('btn-csv'), btnMd: $('btn-md'), btnPng: $('btn-png'), btnJson: $('btn-json')
+  };
+
+  var state = loadSaved() || Core.defaultState();
+  var undoSnapshot = null;
+  var lastResult = null;
+
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function fmt(n, d) { return Core.fmt(n, d); }
+  function signed(n, d) { var s = fmt(n, d); return n > 0 ? '+' + s : s; }
+
+  function normalize(obj) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+    var def = Core.defaultState();
+    var out = {};
+    var known = 0;
+    FIELDS.forEach(function (k) {
+      if (obj[k] === undefined || obj[k] === null) { out[k] = def[k]; return; }
+      if (typeof obj[k] !== 'string' && typeof obj[k] !== 'number') { out[k] = def[k]; return; }
+      out[k] = typeof obj[k] === 'number' ? obj[k] : String(obj[k]);
+      known++;
+    });
+    if (known === 0) return null;
+    if (!Core.FPS[out.fps]) out.fps = def.fps;
+    if (!Core.STEPS[out.step]) out.step = def.step;
+    if (out.rounding !== 'nearest' && out.rounding !== 'floor') out.rounding = def.rounding;
+    return out;
+  }
+
+  function loadSaved() {
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      return raw ? normalize(JSON.parse(raw)) : null;
+    } catch (e) { return null; }
+  }
+  function persist() {
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); return true; } catch (e) { return false; }
+  }
+  function note(msg) {
+    els.noteBanner.textContent = msg || '';
+    els.noteBanner.classList.toggle('hidden', !msg);
+  }
+
+  function buildSelects() {
+    els.fps.innerHTML = Core.FPS_KEYS.map(function (k) {
+      return '<option value="' + esc(k) + '">' + esc(Core.FPS[k].label) + '</option>';
+    }).join('');
+    els.step.innerHTML = Core.STEP_KEYS.map(function (k) {
+      return '<option value="' + esc(k) + '">' + esc(Core.STEPS[k].label) + '</option>';
+    }).join('');
+  }
+  function syncInputs() {
+    FIELDS.forEach(function (k) { els[k].value = state[k] === undefined ? '' : String(state[k]); });
+  }
+
+  function setExports(on) {
+    [els.btnCsv, els.btnMd, els.btnPng, els.btnJson].forEach(function (b) { b.disabled = !on; });
+  }
+
+  function markBad(errors) {
+    var map = { bpm: /速度/, offsetMs: /第一拍/, beatsPerBar: /每小节/, bars: /小节数|切点太多/, label: /片段名称/ };
+    Object.keys(map).forEach(function (k) {
+      var bad = errors.some(function (e) { return map[k].test(e); });
+      els[k].classList.toggle('bad', bad);
+    });
+  }
+
+  function render() {
+    var r = Core.compute(state);
+    if (!r.ok) {
+      lastResult = null;
+      els.errBanner.innerHTML = '<strong>先改一下这几处，结果暂停更新、导出已禁用：</strong><ul>' +
+        r.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
+      els.errBanner.classList.remove('hidden');
+      els.resultArea.classList.add('stale');
+      markBad(r.errors);
+      setExports(false);
+      return;
+    }
+    markBad([]);
+    lastResult = r;
+    els.errBanner.classList.add('hidden');
+    els.resultArea.classList.remove('stale');
+    setExports(true);
+
+    els.verdict.className = 'verdict' + (r.verdict.level === 'ok' ? '' : ' warn');
+    els.vTitle.textContent = r.verdict.title;
+    els.vSub.textContent = r.verdict.sub;
+
+    var kp = [
+      { l: '每个间隔理论', v: Core.fmtExact(r.framesPerStep, 4) + ' 帧', n: r.stepLabel + ' = ' + fmt(r.beatMs * r.stepBeats, 3) + ' 毫秒' },
+      { l: '不在拍上的切点', v: r.offFrameCount + ' / ' + r.markCount, n: '偏差 ≥ 0.001 毫秒才算' },
+      { l: '最大偏差', v: Core.fmtExact(r.maxAbsErrMs, 2) + ' ms', n: '1 帧 = ' + fmt(r.frameMs, 3) + ' 毫秒' },
+      { l: '最后一刀', v: r.endTimecode, n: '第 ' + r.marks[r.markCount - 1].frame + ' 帧 · 时码基数 ' + r.timecodeBase }
+    ];
+    els.kpis.innerHTML = kp.map(function (k) {
+      return '<div class="kpi"><div class="kpi-l">' + esc(k.l) + '</div><div class="kpi-v">' + esc(k.v) + '</div><div class="kpi-n">' + esc(k.n) + '</div></div>';
+    }).join('');
+
+    els.ruler.innerHTML = rulerSvg(r);
+    renderGaps(r);
+    renderSugs(r);
+    renderTable(r);
+  }
+
+  function rulerWindow(r) {
+    var m = r.marks;
+    var start = Math.floor(Math.min(m[0].exactFrame, m[0].frame)) - 1;
+    if (start < 0) start = 0;
+    var last = 0;
+    for (var i = 1; i < m.length && i < 9; i++) {
+      if (Math.max(m[i].exactFrame, m[i].frame) - start > 64) break;
+      last = i;
+    }
+    if (last === 0 && m.length > 1) last = 1;
+    var end = Math.ceil(Math.max(m[last].exactFrame, m[last].frame)) + 1;
+    return { start: start, end: Math.max(end, start + 4), last: last };
+  }
+
+  function rulerSvg(r) {
+    var w = rulerWindow(r);
+    var W = 960, H = 120, padL = 14, padR = 14;
+    var span = w.end - w.start;
+    var px = function (f) { return padL + (f - w.start) / span * (W - padL - padR); };
+    var tickEvery = span <= 120 ? 1 : 5;
+    var parts = ['<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="前几刀的帧格放大图">'];
+    for (var f = w.start; f <= w.end; f++) {
+      if ((f - w.start) % tickEvery !== 0 && f % 5 !== 0) continue;
+      var major = f % 5 === 0;
+      parts.push('<line x1="' + px(f).toFixed(1) + '" y1="' + (major ? 52 : 60) + '" x2="' + px(f).toFixed(1) + '" y2="86" stroke="#d6d3d1" stroke-width="' + (major ? 1.6 : 1) + '"/>');
+      if (major) parts.push('<text x="' + px(f).toFixed(1) + '" y="104" font-size="13" text-anchor="middle" fill="#78716c" font-family="Menlo,monospace">' + f + '</text>');
+    }
+    parts.push('<line x1="' + padL + '" y1="86" x2="' + (W - padR) + '" y2="86" stroke="#a8a29e" stroke-width="1.2"/>');
+    for (var i = 0; i <= w.last; i++) {
+      var mk = r.marks[i];
+      var xe = px(mk.exactFrame), xf = px(mk.frame);
+      parts.push('<line x1="' + xf.toFixed(1) + '" y1="40" x2="' + xf.toFixed(1) + '" y2="86" stroke="#1d4ed8" stroke-width="4" stroke-linecap="round"/>');
+      parts.push('<line x1="' + xe.toFixed(1) + '" y1="22" x2="' + xe.toFixed(1) + '" y2="86" stroke="#c2410c" stroke-width="2" stroke-dasharray="4 3"/>');
+      parts.push('<text x="' + xe.toFixed(1) + '" y="16" font-size="13" text-anchor="middle" fill="#c2410c" font-family="Menlo,monospace">' + esc(mk.pos) + '</text>');
+    }
+    parts.push('<text x="' + padL + '" y="118" font-size="12" fill="#78716c">前 ' + (w.last + 1) + ' 刀放大（第 ' + w.start + '–' + w.end + ' 帧），虚线是理论拍点，蓝线是实际落刀的帧</text>');
+    parts.push('</svg>');
+    return parts.join('');
+  }
+
+  function renderGaps(r) {
+    if (r.markCount < 2) { els.gaps.innerHTML = '<span class="empty">只有 1 个切点，没有间隔。</span>'; return; }
+    var first = r.marks[1].gap;
+    var LIMIT = 64;
+    var html = [];
+    for (var i = 1; i < r.marks.length && i <= LIMIT; i++) {
+      var g = r.marks[i].gap;
+      html.push('<span class="gap' + (g !== first ? ' alt' : '') + '">' + g + '</span>');
+    }
+    if (r.marks.length - 1 > LIMIT) html.push('<span class="gap more">… 其余 ' + (r.marks.length - 1 - LIMIT) + ' 个见下表</span>');
+    els.gaps.innerHTML = html.join('');
+  }
+
+  function renderSugs(r) {
+    if (!r.suggestions.length) {
+      els.sugs.innerHTML = '<p class="empty">不用改：每一刀都正好压在整帧上。</p>';
+      return;
+    }
+    els.sugs.innerHTML = r.suggestions.map(function (s, i) {
+      return '<div class="sug"><div class="sug-b"><div class="sug-t">' + esc(s.title) + '</div><div class="sug-d">' + esc(s.detail) + '</div></div>' +
+        '<button type="button" class="btn btn-p" data-sug="' + i + '">照这个改</button></div>';
+    }).join('');
+  }
+
+  function renderTable(r) {
+    var first = r.markCount > 1 ? r.marks[1].gap : null;
+    els.tableNote.textContent = '共 ' + r.markCount + ' 刀 · 时码为非丢帧写法';
+    els.tbody.innerHTML = r.marks.map(function (m) {
+      var off = m.errMs !== 0;
+      var alt = m.gap !== null && m.gap !== first;
+      return '<tr' + (alt ? ' class="alt"' : '') + '><td class="mono">' + m.index + '</td><td class="mono">' + esc(m.pos) + '</td><td class="mono">' + m.clock +
+        '</td><td class="mono">' + m.exactFrame.toFixed(3) + '</td><td class="mono">' + m.frame + '</td><td class="mono">' + m.timecode +
+        '</td><td class="mono ' + (off ? 'off' : 'zero') + '">' + (off ? signed(m.errMs, 2) + ' ms' : '0') +
+        '</td><td class="mono gapc">' + (m.gap === null ? '—' : m.gap + ' 帧') + '</td></tr>';
+    }).join('');
+  }
+
+  function download(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1500);
+  }
+
+  function wrapLines(ctx, text, maxW, maxLines) {
+    var chars = Array.from(String(text || ''));
+    var lines = [], cur = '';
+    for (var i = 0; i < chars.length; i++) {
+      var next = cur + chars[i];
+      if (ctx.measureText(next).width > maxW && cur) {
+        lines.push(cur); cur = chars[i];
+        if (lines.length >= maxLines) { cur = ''; break; }
+      } else cur = next;
+    }
+    if (cur && lines.length < maxLines) lines.push(cur);
+    if (lines.join('').length < chars.length && lines.length) {
+      var lastL = lines[lines.length - 1];
+      lines[lines.length - 1] = lastL.slice(0, Math.max(0, lastL.length - 1)) + '…';
+    }
+    return lines;
+  }
+
+  function exportPng() {
+    var r = lastResult;
+    if (!r) return;
+    var W = 1080, H = 1350, F = '-apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif', M = 'Menlo, monospace';
+    var c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#f7f5f0'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(48, 48, W - 96, H - 96);
+    ctx.strokeStyle = '#e7e5e4'; ctx.lineWidth = 2; ctx.strokeRect(48, 48, W - 96, H - 96);
+    ctx.fillStyle = '#1c1917'; ctx.fillRect(48, 48, W - 96, 10);
+    var x = 88, maxW = W - 176, y;
+
+    ctx.fillStyle = '#1c1917'; ctx.font = 'bold 46px ' + F; ctx.fillText('剪片时踩的那一拍', x, 124);
+    ctx.fillStyle = '#57534e'; ctx.font = '24px ' + F;
+    var sub = wrapLines(ctx, (r.label || '未命名片段') + ' · ' + fmt(r.bpm, 3) + ' BPM · ' + r.fpsKey + ' fps · ' + r.stepLabel, maxW, 1);
+    ctx.fillText(sub[0] || '', x, 166);
+
+    y = 196;
+    ctx.fillStyle = r.verdict.level === 'ok' ? '#ecfdf5' : '#fffbeb'; ctx.fillRect(x, y, maxW, 170);
+    ctx.strokeStyle = r.verdict.level === 'ok' ? '#a7f3d0' : '#fde68a'; ctx.strokeRect(x, y, maxW, 170);
+    ctx.fillStyle = '#1c1917'; ctx.font = 'bold 30px ' + F;
+    var tLines = wrapLines(ctx, r.verdict.title, maxW - 44, 2);
+    tLines.forEach(function (l, i) { ctx.fillText(l, x + 22, y + 48 + i * 40); });
+    ctx.fillStyle = '#57534e'; ctx.font = '21px ' + F;
+    var subY = y + 48 + (tLines.length - 1) * 40 + 44;
+    wrapLines(ctx, r.verdict.sub, maxW - 44, 3).forEach(function (l, i) { ctx.fillText(l, x + 22, subY + i * 28); });
+
+    y = 396;
+    var kp = [['每个间隔理论', Core.fmtExact(r.framesPerStep, 4) + ' 帧'], ['不在拍上', r.offFrameCount + ' / ' + r.markCount], ['最大偏差', Core.fmtExact(r.maxAbsErrMs, 2) + ' ms'], ['最后一刀', r.endTimecode]];
+    var kw = (maxW - 3 * 14) / 4;
+    kp.forEach(function (k, i) {
+      var kx = x + i * (kw + 14);
+      ctx.fillStyle = '#fafaf9'; ctx.fillRect(kx, y, kw, 104);
+      ctx.strokeStyle = '#e7e5e4'; ctx.strokeRect(kx, y, kw, 104);
+      ctx.fillStyle = '#57534e'; ctx.font = '19px ' + F; ctx.fillText(k[0], kx + 16, y + 36);
+      ctx.fillStyle = '#1c1917'; ctx.font = 'bold 27px ' + M;
+      ctx.fillText(wrapLines(ctx, k[1], kw - 28, 1)[0] || '', kx + 16, y + 80);
+    });
+
+    // 帧格放大
+    y = 540;
+    var w = rulerWindow(r), span = w.end - w.start;
+    var px = function (f) { return x + 10 + (f - w.start) / span * (maxW - 20); };
+    ctx.fillStyle = '#fafaf9'; ctx.fillRect(x, y, maxW, 190);
+    ctx.strokeStyle = '#e7e5e4'; ctx.strokeRect(x, y, maxW, 190);
+    for (var f = w.start; f <= w.end; f++) {
+      if (span > 120 && f % 5 !== 0) continue;
+      var major = f % 5 === 0;
+      ctx.strokeStyle = '#d6d3d1'; ctx.lineWidth = major ? 2 : 1;
+      ctx.beginPath(); ctx.moveTo(px(f), y + (major ? 92 : 104)); ctx.lineTo(px(f), y + 140); ctx.stroke();
+      if (major) { ctx.fillStyle = '#78716c'; ctx.font = '17px ' + M; ctx.textAlign = 'center'; ctx.fillText(String(f), px(f), y + 166); ctx.textAlign = 'left'; }
+    }
+    ctx.strokeStyle = '#a8a29e'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x + 10, y + 140); ctx.lineTo(x + maxW - 10, y + 140); ctx.stroke();
+    for (var i = 0; i <= w.last; i++) {
+      var mk = r.marks[i];
+      ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(px(mk.frame), y + 74); ctx.lineTo(px(mk.frame), y + 140); ctx.stroke();
+      ctx.strokeStyle = '#c2410c'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
+      ctx.beginPath(); ctx.moveTo(px(mk.exactFrame), y + 48); ctx.lineTo(px(mk.exactFrame), y + 140); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#c2410c'; ctx.font = '18px ' + M; ctx.textAlign = 'center'; ctx.fillText(mk.pos, px(mk.exactFrame), y + 38); ctx.textAlign = 'left';
+    }
+
+    // 逐刀前 12 行
+    y = 768;
+    ctx.fillStyle = '#1c1917'; ctx.font = 'bold 24px ' + F; ctx.fillText('逐刀时间线（前 ' + Math.min(12, r.markCount) + ' 刀，共 ' + r.markCount + ' 刀）', x, y);
+    var cols = [['小节.拍', 0], ['理论时间', 150], ['落在第几帧', 330], ['时码', 510], ['偏差', 700], ['间隔', 840]];
+    y += 40;
+    ctx.fillStyle = '#78716c'; ctx.font = '19px ' + F;
+    cols.forEach(function (cc) { ctx.fillText(cc[0], x + cc[1], y); });
+    ctx.fillStyle = '#e7e5e4'; ctx.fillRect(x, y + 12, maxW, 2);
+    var first = r.markCount > 1 ? r.marks[1].gap : null;
+    for (var j = 0; j < Math.min(12, r.markCount); j++) {
+      var m = r.marks[j];
+      var ry = y + 44 + j * 30;
+      ctx.font = '20px ' + M;
+      ctx.fillStyle = '#1c1917';
+      ctx.fillText(m.pos, x + cols[0][1], ry);
+      ctx.fillText(m.clock, x + cols[1][1], ry);
+      ctx.fillText(String(m.frame), x + cols[2][1], ry);
+      ctx.fillText(m.timecode, x + cols[3][1], ry);
+      ctx.fillStyle = m.errMs === 0 ? '#047857' : '#c2410c';
+      ctx.fillText(m.errMs === 0 ? '0' : signed(m.errMs, 2) + ' ms', x + cols[4][1], ry);
+      ctx.fillStyle = (m.gap !== null && m.gap !== first) ? '#c2410c' : '#1c1917';
+      ctx.fillText(m.gap === null ? '—' : m.gap + ' 帧', x + cols[5][1], ry);
+    }
+
+    ctx.fillStyle = '#e7e5e4'; ctx.fillRect(x, H - 140, maxW, 2);
+    ctx.fillStyle = '#78716c'; ctx.font = '19px ' + F;
+    ctx.fillText('帧 = 时间 × 帧率后' + (r.rounding === 'floor' ? '取拍点前一帧' : '取最近一帧') + '；时码为非丢帧写法；按恒定速度推算，不检测音频', x, H - 102);
+    ctx.fillText('剪片时踩的那一拍 · 默认数据为虚构示例 · 本机计算', x, H - 70);
+
+    c.toBlob(function (blob) { if (blob) download(blob, 'beat-frames-card.png'); }, 'image/png');
+  }
+
+  // 事件
+  FIELDS.forEach(function (k) {
+    var ev = els[k].tagName === 'SELECT' ? 'change' : 'input';
+    els[k].addEventListener(ev, function () {
+      state[k] = els[k].value;
+      undoSnapshot = null;
+      els.btnUndo.classList.add('hidden');
+      note('');
+      render();
+    });
+  });
+
+  els.sugs.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-sug]');
+    if (!b || !lastResult) return;
+    var s = lastResult.suggestions[Number(b.getAttribute('data-sug'))];
+    if (!s) return;
+    undoSnapshot = JSON.parse(JSON.stringify(state));
+    Object.keys(s.patch).forEach(function (k) { state[k] = s.patch[k]; });
+    syncInputs();
+    els.btnUndo.classList.remove('hidden');
+    note('已采用：' + s.title + '。不合适可以点「撤销上一步建议」。');
+    render();
+  });
+
+  els.btnUndo.addEventListener('click', function () {
+    if (!undoSnapshot) return;
+    state = undoSnapshot; undoSnapshot = null;
+    els.btnUndo.classList.add('hidden');
+    syncInputs();
+    note('已撤销上一步建议。');
+    render();
+  });
+
+  els.btnSave.addEventListener('click', function () {
+    note(persist() ? '已保存到本机浏览器，刷新或下次打开会自动恢复。' : '保存失败：浏览器不允许写入本机存储。');
+  });
+  els.btnReset.addEventListener('click', function () {
+    state = Core.defaultState(); undoSnapshot = null;
+    els.btnUndo.classList.add('hidden');
+    try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
+    syncInputs();
+    note('已恢复虚构示例，并清除本机保存。');
+    render();
+  });
+  els.btnImport.addEventListener('click', function () { els.fileImport.value = ''; els.fileImport.click(); });
+  els.fileImport.addEventListener('change', function () {
+    var file = els.fileImport.files && els.fileImport.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var parsed;
+      try { parsed = JSON.parse(String(reader.result || '')); } catch (e) { note('导入失败：不是有效的 JSON 文件，当前内容未改动。'); return; }
+      var v = normalize(parsed && parsed.state ? parsed.state : parsed);
+      if (!v) { note('导入失败：文件里没有可识别的字段，当前内容未改动。'); return; }
+      state = v; undoSnapshot = null;
+      els.btnUndo.classList.add('hidden');
+      syncInputs(); persist();
+      note('已导入 JSON 备份并保存到本机。');
+      render();
+    };
+    reader.readAsText(file, 'utf-8');
+  });
+
+  els.btnCsv.addEventListener('click', function () {
+    if (!lastResult) return;
+    download(new Blob(['\uFEFF' + Core.exportCsv(lastResult)], { type: 'text/csv;charset=utf-8' }), 'beat-frames.csv');
+  });
+  els.btnMd.addEventListener('click', function () {
+    if (!lastResult) return;
+    download(new Blob([Core.exportMarkdown(lastResult)], { type: 'text/markdown;charset=utf-8' }), 'beat-frames.md');
+  });
+  els.btnJson.addEventListener('click', function () {
+    if (!lastResult) return;
+    var payload = JSON.stringify({ app: 'beat-frames', version: 1, state: state }, null, 2);
+    download(new Blob([payload], { type: 'application/json;charset=utf-8' }), 'beat-frames-backup.json');
+  });
+  els.btnPng.addEventListener('click', exportPng);
+
+  buildSelects();
+  syncInputs();
+  render();
+})();
+</script>
+</body>
+</html>
