@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>剪片时踩的那一拍 · 音乐拍点换算成帧号与时码</title>
+<style>
+:root{--bg:#f7f5f0;--card:#fff;--ink:#1c1917;--muted:#57534e;--line:#e7e5e4;--accent:#c2410c;--accent-soft:#fff7ed;--blue:#1d4ed8;--blue-soft:#eff6ff;--ok:#047857;--ok-soft:#ecfdf5;--warn:#b45309;--warn-soft:#fffbeb;--err:#b91c1c;--err-soft:#fef2f2;--mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;--sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.5;overflow-x:clip}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 16px 48px}
+.hero{padding:6px 2px 14px;border-bottom:2px solid var(--ink);margin-bottom:16px}
+.hero h1{margin:0;font-size:26px;letter-spacing:-.02em}
+.hero p{margin:6px 0 0;color:var(--muted);font-size:14px}
+.badge{display:inline-block;margin-top:8px;font-size:12px;color:var(--warn);background:var(--warn-soft);border:1px solid #fde68a;border-radius:999px;padding:2px 10px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px;min-width:0}
+.panel h2{margin:0 0 12px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.step-no{display:inline-block;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;text-align:center;line-height:22px;margin-right:6px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field.wide{grid-column:span 2}
+.field label{font-size:13px;font-weight:600}
+.field input,.field select{width:100%;min-width:0;padding:8px 10px;border:1px solid #d6d3d1;border-radius:8px;font-size:14px;background:#fff;color:var(--ink);font-family:var(--mono)}
+.field select,.field input.text{font-family:var(--sans)}
+.field input.bad{border-color:var(--err);background:var(--err-soft)}
+.hint{font-size:12px;color:var(--muted)}
+.verdict{border-radius:10px;padding:14px 16px;border:1px solid #a7f3d0;background:var(--ok-soft);margin-bottom:12px}
+.verdict.warn{border-color:#fde68a;background:var(--warn-soft)}
+.verdict.err{border-color:#fecaca;background:var(--err-soft)}
+.verdict-title{font-size:19px;font-weight:700;margin:0 0 4px;overflow-wrap:anywhere}
+.verdict-sub{font-size:13px;color:var(--muted);margin:0;overflow-wrap:anywhere}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:#fafaf9;border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0}
+.kpi-l{font-size:12px;color:var(--muted)}
+.kpi-v{font-size:18px;font-weight:700;font-family:var(--mono);overflow-wrap:anywhere}
+.kpi-n{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.ruler-wrap{border:1px solid var(--line);border-radius:10px;background:#fafaf9;padding:8px 6px 4px;overflow:hidden}
+.ruler-wrap svg{display:block;width:100%;height:auto}
+@media (max-width:620px){.ruler-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}.ruler-wrap svg{min-width:600px}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.gaps{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+.gap{font-family:var(--mono);font-size:12px;padding:2px 6px;border-radius:5px;background:var(--blue-soft);color:var(--blue);border:1px solid #bfdbfe}
+.gap.alt{background:var(--accent-soft);color:var(--accent);border-color:#fed7aa}
+.gap.more{background:#f5f5f4;color:var(--muted);border-color:var(--line)}
+.sugs{display:flex;flex-direction:column;gap:8px}
+.sug{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid #fed7aa;background:var(--accent-soft);border-radius:10px;padding:10px 12px}
+.sug-b{flex:1 1 240px;min-width:0}
+.sug-t{font-weight:700;font-size:14px;overflow-wrap:anywhere}
+.sug-d{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.empty{font-size:13px;color:var(--muted)}
+.btn{appearance:none;border:1px solid #d6d3d1;background:#fff;color:var(--ink);padding:7px 12px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){background:#f5f5f4}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-p{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn-p:hover:not(:disabled){background:#44403c}
+.btn-a{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-a:hover:not(:disabled){background:#9a3412}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.banner{border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
+.banner.err{background:var(--err-soft);border:1px solid #fecaca;color:var(--err)}
+.banner.note{background:var(--blue-soft);border:1px solid #bfdbfe;color:#1e3a8a;overflow-wrap:anywhere}
+.banner ul{margin:4px 0 0;padding-left:18px}
+.table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;max-height:460px;overflow-y:auto;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{background:#fafaf9;color:var(--muted);font-weight:600;position:sticky;top:0}
+td.mono{font-family:var(--mono)}
+td.off{color:var(--accent)}
+td.zero{color:var(--ok)}
+tr.alt td.gapc{color:var(--accent);font-weight:700}
+.bounds{font-size:13px;color:var(--muted)}
+.bounds ul{margin:6px 0 0;padding-left:18px}
+.hidden{display:none!important}
+.stale{opacity:.4;pointer-events:none}
+@media (max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){.wrap{padding:12px 10px 36px}.panel{padding:13px 12px}.hero h1{font-size:22px}.field.wide{grid-column:span 2}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <h1>剪片时踩的那一拍</h1>
+    <p>把配乐的 BPM、第一拍位置和工程帧率填进来，算出每个拍点落在第几帧、时码多少、偏了几毫秒，看清间隔为什么会 12、13 帧来回跳。</p>
+    <span class="badge">默认数据为虚构示例 · 按恒定速度推算 · 全部在本机计算</span>
+  </header>
+
+  <div id="err-banner" class="banner err hidden" role="alert"></div>
+  <div id="note-banner" class="banner note hidden" role="status"></div>
+
+  <section class="panel" id="input-panel">
+    <h2><span><span class="step-no">1</span>这段配乐和工程</span></h2>
+    <div class="grid">
+      <div class="field wide"><label for="f-label">片段名称（可选）</label><input id="f-label" class="text" type="text" maxlength="60" autocomplete="off"></div>
+      <div class="field"><label for="f-bpm">速度 BPM</label><input id="f-bpm" type="text" inputmode="decimal" autocomplete="off"><span class="hint">30–300，最多 3 位小数</span></div>
+      <div class="field"><label for="f-fps">工程帧率 fps</label><select id="f-fps"></select></div>
+      <div class="field"><label for="f-offset">第一拍在第几毫秒</label><input id="f-offset" type="text" inputmode="decimal" autocomplete="off"><span class="hint">从片段 0 点算起</span></div>
+      <div class="field"><label for="f-bpb">每小节几拍</label><input id="f-bpb" type="text" inputmode="numeric" autocomplete="off"></div>
+      <div class="field"><label for="f-bars">算多少小节</label><input id="f-bars" type="text" inputmode="numeric" autocomplete="off"></div>
+      <div class="field"><label for="f-step">多久切一刀</label><select id="f-step"></select></div>
+      <div class="field wide"><label for="f-round">拍点不在整帧上时</label><select id="f-round"><option value="nearest">取最近一帧（偏差不超过半帧）</option><option value="floor">取拍点前一帧（宁早不晚）</option></select></div>
+    </div>
+    <div class="toolbar">
+      <button type="button" class="btn" id="btn-save">保存到本机</button>
+      <button type="button" class="btn" id="btn-reset">恢复虚构示例</button>
+      <button type="button" class="btn" id="btn-import">导入 JSON 备份</button>
+      <input type="file" id="file-import" accept=".json,application/json" class="hidden">
+    </div>
+  </section>
+
+  <div id="result-area">
+  <section class="panel" id="verdict-panel">
+    <h2><span><span class="step-no">2</span>切点会不会踩准</span><button type="button" class="btn hidden" id="btn-undo">撤销上一步建议</button></h2>
+    <div id="verdict" class="verdict"><p class="verdict-title" id="v-title">-</p><p class="verdict-sub" id="v-sub">-</p></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="ruler-wrap"><div id="ruler"></div></div>
+    <div class="legend"><span><i style="background:#c2410c"></i>理论拍点</span><span><i style="background:#1d4ed8"></i>实际落刀的帧</span><span><i style="background:#d6d3d1"></i>帧格（每格 1 帧）</span></div>
+    <div class="hint" style="margin-top:10px">每两刀之间隔了几帧（橙色为与第一种间隔不同的那几次）：</div>
+    <div class="gaps" id="gaps"></div>
+  </section>
+
+  <section class="panel" id="sug-panel">
+    <h2><span><span class="step-no">3</span>想让每刀都压在拍上，可以这样改</span></h2>
+    <div class="sugs" id="sugs"></div>
+  </section>
+
+  <section class="panel" id="table-panel">
+    <h2><span><span class="step-no">4</span>逐刀时间线</span><span class="hint" id="table-note"></span></h2>
+    <div class="table-wrap"><table><thead><tr><th>#</th><th>小节.拍</th><th>理论时间</th><th>理论帧</th><th>落在第几帧</th><th>时码</th><th>偏差</th><th>距上一刀</th></tr></thead><tbody id="tbody"></tbody></table></div>
+  </section>
+
+  <section class="panel" id="export-panel">
+    <h2><span><span class="step-no">5</span>带走结果</span></h2>
+    <div class="toolbar" style="margin-top:0">
+      <button type="button" class="btn btn-a" id="btn-csv">下载 CSV 切点表</button>
+      <button type="button" class="btn btn-a" id="btn-md">下载 Markdown 说明</button>
+      <button type="button" class="btn btn-a" id="btn-png">下载结果卡 PNG（1080×1350）</button>
+      <button type="button" class="btn" id="btn-json">导出 JSON 备份</button>
+    </div>
+  </section>
+  </div>
+
+  <section class="panel bounds">
+    <h2>口径与边界</h2>
+    <ul>
+      <li>拍点时间 = 第一拍 + 第 k 刀 × 间隔拍数 × 60 ÷ BPM；理论帧 = 时间 × 帧率，再按所选方式取整。29.97 等帧率按 30000/1001 精确分数计算，不当成近似小数。</li>
+      <li>时码按非丢帧（NDF）写法：29.97 用 30 为基数、59.94 用 60、23.976 用 24。剪辑软件若设为丢帧时码（DF），显示的时码会不同，帧号不变。</li>
+      <li>假设整段速度恒定，不检测音频，不处理变速、渐快渐慢、拍号变化或摇摆节奏；第一拍位置需你自己在剪辑软件里对准波形后填写。</li>
+      <li>默认示例为虚构数据，不对应任何真实歌曲或作品。数据只保存在本机浏览器。</li>
+    </ul>
+  </section>
+</div>
+<script>/*__CORE_JS__*/</script>
+<script>/*__UI_JS__*/</script>
+</body>
+</html>
